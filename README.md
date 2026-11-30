@@ -12,13 +12,17 @@ Kelas : PBP C
 ### Ringkasan Endpoint API yang Diintegrasikan
 
 | Method | Endpoint | Autentikasi | Keterangan |
-| :--- | :--- | :--- | :--- |
+| --- | --- | --- | --- |
 | `GET` | `/api/v1/projects/` | Publik | Mengambil seluruh daftar proyek portofolio |
 | `POST` | `/api/v1/projects/` | `Authorization: Token <key>` | Menambahkan proyek baru |
-| `GET` | `/api/v1/skills/` | Publik | Mengambil seluruh daftar keahlian (*skills*) |
-| `POST` | `/api/v1/skills/` | `Authorization: Token <key>` | Menambahkan *skill* baru |
+| `PATCH` | `/api/v1/projects/<id>/` | `Authorization: Token <key>` | Memperbarui data proyek yang sudah ada |
+| `DELETE` | `/api/v1/projects/<id>/` | `Authorization: Token <key>` | Menghapus proyek dari server (`204 No Content`) |
+| `GET` | `/api/v1/experiences/` | Publik | Mengambil seluruh daftar riwayat *experience* |
+| `POST` | `/api/v1/experiences/` | `Authorization: Token <key>` | Menambahkan *experience* baru |
+| `PATCH` | `/api/v1/experiences/<id>/` | `Authorization: Token <key>` | Memperbarui data *experience* yang sudah ada |
+| `DELETE` | `/api/v1/experiences/<id>/` | `Authorization: Token <key>` | Menghapus *experience* dari server (`204 No Content`) |
 | `POST` | `/api/v1/auth/token/` | Publik | Menukar kredensial akun Django menjadi *auth token* |
-| `POST` | `/api/v1/auth/logout/` | `Authorization: Token <key>` | Menghapus *token* sesi aktif di server (`204 No Content`) |
+| `POST` | `/api/v1/auth/logout/` | `Authorization: Token <key>` | Menghapus token sesi aktif di server (`204 No Content`) |
 
 ### Langkah Menjalankan Aplikasi
 
@@ -247,3 +251,12 @@ AI mendiagnosis tiga akar masalah integrasi: perbedaan model kedua (Experience d
 
 Implementasi mandiri:
 Mengecek langsung deployment PWS dan menemukan error 404 pada /api/v1/skills/, respons 200 OK kosong pada /api/v1/experiences/, serta belum adanya endpoint token auth. Di backend Django, saya menginstal django-cors-headers ke .venv dan requirements.txt, menghapus duplikasi rest_framework di INSTALLED_APPS, lalu menjalankan migrasi dan push ulang ke PWS. Di sisi Flutter, saya menghapus file lama berbasis Skill, menjalankan build_runner, memperbaiki 154 error flutter analyze (menambah konstanta PortfolioTheme, menyesuaikan project_card.dart, memperbaiki auth.logout() di left_drawer.dart, dan merapikan lint), serta memperbarui test/widget_test.dart. Terakhir, hasil integrasi diverifikasi menggunakan dart format ., flutter analyze, flutter test, dan uji curl ke /api/v1/auth/token/.
+
+Prompt:
+muncul error saat analisis pada test/api_client_test.dart, sehingga saya menanyakan langsung ke AI mengapa test tersebut masih error dan apakah ada variabel yang kurang.
+
+Jawaban AI:
+AI mengidentifikasi kekurangannya bukan pada variabel yang hilang, melainkan pada penulisan literal nested generic >[ di dalam jsonEncode(...) pada baris 18 dan 167 yang memicu missing_identifier, lalu menggantinya menjadi <Object>[
+
+Implementasi mandiri:
+Menerapkan perbaikan tersebut pada test/api_client_test.dart, lalu melakukan pengecekan ulang secara mandiri terhadap seluruh file CRUD dan test yang diperbarui. Setelah memastikan semua perubahan sesuai, saya memverifikasi ulang dengan dart format ., flutter analyze, dan flutter test hingga seluruh pengujian lulus tanpa error sebelum di-commit dan di-push ke GitHub.
