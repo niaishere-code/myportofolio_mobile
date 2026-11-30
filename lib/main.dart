@@ -16,13 +16,9 @@ class MyApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return MultiProvider(
       providers: [
-        Provider<ApiClient>(
-          create: (_) => ApiClient(),
-        ),
+        Provider<ApiClient>(create: (_) => ApiClient()),
         ChangeNotifierProvider<AuthState>(
-          create: (context) => AuthState(
-            apiClient: context.read<ApiClient>(),
-          ),
+          create: (context) => AuthState(apiClient: context.read<ApiClient>()),
         ),
       ],
       child: MaterialApp(

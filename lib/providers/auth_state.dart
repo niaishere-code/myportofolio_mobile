@@ -29,6 +29,14 @@ class AuthState extends ChangeNotifier {
     }
   }
 
+  /// Menghapus sesi lokal secara langsung (digunakan saat server mengembalikan 401).
+  void clearSession() {
+    _token = null;
+    _username = null;
+    _isLoading = false;
+    notifyListeners();
+  }
+
   Future<void> logout() async {
     final currentToken = _token;
     _isLoading = true;
