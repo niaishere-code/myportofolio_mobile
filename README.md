@@ -4,6 +4,57 @@ NPM : 2506623282
 
 Kelas : PBP C
 
+## Backend & Deployment Links
+
+* **Backend Repository (Django):** [`https://github.com/<username>/myportfolio](https://github.com/niaishere-code/myportofolio)`
+* **Deployment (PWS):** [`https://rania-aqila51-myportofolio.pws.cs.ui.ac.id](https://rania-aqila51-myportofolio.pws.cs.ui.ac.id)`
+
+### Ringkasan Endpoint API yang Diintegrasikan
+
+| Method | Endpoint | Autentikasi | Keterangan |
+| :--- | :--- | :--- | :--- |
+| `GET` | `/api/v1/projects/` | Publik | Mengambil seluruh daftar proyek portofolio |
+| `POST` | `/api/v1/projects/` | `Authorization: Token <key>` | Menambahkan proyek baru |
+| `GET` | `/api/v1/skills/` | Publik | Mengambil seluruh daftar keahlian (*skills*) |
+| `POST` | `/api/v1/skills/` | `Authorization: Token <key>` | Menambahkan *skill* baru |
+| `POST` | `/api/v1/auth/token/` | Publik | Menukar kredensial akun Django menjadi *auth token* |
+| `POST` | `/api/v1/auth/logout/` | `Authorization: Token <key>` | Menghapus *token* sesi aktif di server (`204 No Content`) |
+
+### Langkah Menjalankan Aplikasi
+
+1. **Clone repositori dan pasang dependencies:**
+   ```bash
+   git clone [https://github.com/](https://github.com/)niaishere-code/myportofolio_mobile.git
+   cd myportofolio_mobile
+   flutter pub get
+   ```
+
+2. **Generate kode serialisasi JSON (`*.g.dart`):**
+   ```bash
+   dart run build_runner build --delete-conflicting-outputs
+   ```
+
+3. **Jalankan aplikasi dengan konfigurasi `API_BASE_URL`:**
+   * **Google Chrome (Backend Django Lokal):**
+     ```bash
+     flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+     ```
+   * **Emulator Android (Backend Django Lokal — default `http://10.0.2.2:8000`):**
+     ```bash
+     flutter run
+     ```
+   * **Terhubung ke Backend PWS (Production):**
+     ```bash
+     flutter run -d chrome --dart-define=API_BASE_URL=https://rania-aqila51-myportofolio.pws.cs.ui.ac.id
+     ```
+
+4. **Verifikasi formatting, static analysis, dan testing:**
+   ```bash
+   dart format --output=none --set-exit-if-changed .
+   flutter analyze
+   flutter test
+   ```
+    
 -------------------------------------
 
 ### Tugas 7
@@ -158,3 +209,41 @@ Implementasi mandiri:
 Saya menguji formulir secara langsung dengan berbagai skenario uji negatif (mengosongkan kolom, mengisi spasi saja, memasukkan format URL tanpa http:// atau https://, serta membiarkan tanggal kosong) untuk memastikan pesan kesalahan muncul sebelum dialog ditampilkan, lalu menguji tombol OK guna memastikan dialog tertutup dan seluruh isian formulir ter-reset dengan bersih.
 
 Saya pun memeriksa ulang seluruh kode setelah integrasi untuk memastikan kesesuaian data, menyelaraskan palet warna pink (#FFF3F6, #6E1E42, #FF8FB1, #BFE8D4) serta tipografi (Space Grotesk dan monospace) dengan style.css web portofolio saya, serta memvalidasi seluruh aturan input (validator untuk string kosong/spasi, batas panjang karakter, rentang angka, tanggal pada showDatePicker(), dan format URL) beserta tampilan AlertDialog ringkasan. Selain itu, saya juga menjalankan perintah flutter analyze pada root folder proyek hingga dipastikan bersih (No issues found!), lalu menguji seluruh interaksi form dan tombol secara langsung pada aplikasi.
+
+---------------------------------------------------------
+
+### Tugas 8
+
+**Refleksi**
+1. @JsonSerializable(fieldRename: FieldRename.snake) dan @JsonKey(includeToJson: false) digunakan agar proses konversi objek Dart ke JSON dilakukan secara otomatis, konsisten, dan terpusat pada model, bukan ditulis secara manual di setiap widget. @JsonSerializable(fieldRename: FieldRename.snake) menjamin keamanan tipe data dan mengotomatiskan konversi konvensi penamaan antara camelCase di Dart, sedangkan @JsonKey(includeToJson: false) memastikan properti id yang bersifat read-only dan ditetapkan oleh server tidak ikut terkirim di dalam payload JSON saat melakukan permintaan POST. contoh bug yang dapat dicegah adalah ketika membuat entri Skill baru di Flutter dimana nilai id belum tersedia karena ditetapkan oleh server (UUIDField di Django). Jika menggunakan Map mentah secara manual ({'id': skill.id, ...}), pasangan 'id': null atau 'id': '' berisiko ikut terkirim di dalam body POST, yang dapat ditolak oleh serializer DRF dengan status HTTP 400 Bad Request.
+
+2. build() merupakan method yang dapat dipanggil berkali-kali selama siklus hidup widget sehingga apabila pemanggilan API langsung dilakukan di dalam build(), setiap kali widget dibangun ulang, Future baru akan dibuat dan request API dapat dijalankan kembali yang mana berakibat terhadap tampilan dapat terus mengalami loading, penggunaan bandwidth dan resource menjadi tidak efisien, dan berpotensi menghasilkan data yang tidak konsisten akibat beberapa request berjalan bersamaan. Dengan menginisialisasi Future di dalam initState(), request cukup dibuat satu kali ketika widget pertama kali diinisialisasi. Selanjutnya, FutureBuilder menggunakan Future yang sama untuk mengelola tiga kondisi utama, yaitu loading, success, dan error.
+
+Jika ApiClient hanya mengembalikan null, aplikasi akan kesulitan membedakan apakah kegagalan terjadi karena data kosong, respons tidak valid, atau kesalahan dari server. Dengan menggunakan ApiException aplikasi membawa informasi seperti HTTP status code dan pesan kesalahan sehingga penyebab error lebih mudah diidentifikasi dan widget dapat menampilkan pesan error yang sesuai kepada pengguna.
+
+3. SessionAuthentication bersifat stateful di sisi server karena menyimpan data session dan bergantung pada session cookie yang dikelola otomatis oleh browser dan disertai validasi CSRF token pada setiap request yang mengubah data (POST, PUT, DELETE). Sebaliknya, TokenAuthentication bersifat stateless karena server tidak menyimpan session state, melainkan memvalidasi token unik yang dikirimkan secara eksplisit melalui HTTP header Authorization. myportfolio_mobile menggunakan TokenAuthentication karena aplikasi mobile berkomunikasi langsung lewat REST API berbasis JSON tanpa mekanisme browser cookie maupun CSRF token, sedangkan SessionAuthentication tetap diaktifkan pada DEFAULT_AUTHENTICATION_CLASSES di backend Django agar halaman web HTML, Django Admin, dan Browsable API DRF tetap dapat diakses menggunakan login session standar di browser.
+
+4. Di .github/workflows/main.yaml, job build yang menggunakan reusable workflow VeryGoodOpenSource/very_good_workflows/.github/workflows/flutter.yml@v1 berperan sebagai quality gate otomatis untuk memastikan kualitas kode sebelum aplikasi di-build menjadi rilis. Di balik layar, workflow ini menginstal seluruh dependencies melalui flutter pub get, men-generate file *.g.dart karena opsi build_runner: true diaktifkan, memeriksa konsistensi formatting kode dengan dart format --output=none --set-exit-if-changed ., menjalankan static analysis lewat flutter analyze, serta mengeksekusi automated test menggunakan flutter test. Setelah seluruh pemeriksaan pada job build tersebut lulus, barulah job build_apk berjalan untuk menyiapkan environment dan dependencies, men-generate ulang file serialisasi JSON, meng-compile aplikasi menjadi release APK Android melalui flutter build apk --release --dart-define=API_BASE_URL=..., lalu meng-upload app-release.apk sebagai artifact bernama app-release-apk agar bisa diunduh langsung dari GitHub Actions.
+
+Berkas *.g.dart tetap dimasukkan ke .gitignore meskipun CI membutuhkannya untuk menganalisis dan membangun aplikasi karena file tersebut merupakan generated code yang diturunkan secara deterministik dari file model sumber (seperti project.dart dan skill.dart), sehingga cukup file modelnya saja yang disimpan. Memasukkannya ke .gitignore dapat mencegah merge conflict pada kode boilerplate dan ketidaksinkronan antara anotasi model terbaru dan file hasil generate lama.
+
+**Deklarasi AI**
+Dalam pengerjaan tugas 8, Gemini digunakan sebagai asisten code review selama proses integrasi backend, penyusunan CI/CD pipeline, dan penyelarasan tema UI
+
+Strategi Prompting:
+Pengerjaan dilakukan bertahap per bagian—mulai dari model JSON, API client dan auth state, halaman list dan detail, proteksi login pada form, hingga CI/CD—dengan mengecek kelengkapan tiap bagian sebelum lanjut ke tahap berikutnya. Hasil kode juga selalu dicocokkan dengan alur Tutorial 10 serta kesesuaian nama variabel dan format snake_case pada backend DRF. Selain menulis kode, AI digunakan untuk membedah cara kerja dan fungsi spesifik setiap file maupun blok kode di dalam proyek (models/, services/, providers/, screens/, widgets/), membantu problem solving saat menemukan error HTTP atau navigasi, serta memahami konsep token authentication, FutureBuilder, dan CI/CD secara lebih mendalam.
+
+Keterbatasan AI:
+* AI cenderung ikut mengubah struktur, menghapus aturan validasi, atau menimpa styling komponen dari tugas sebelumnya yang sudah berjalan baik, sehingga diperlukan batasan prompt yang tegas dan pengecekan ulang pada setiap file.
+* AI tidak dapat melihat langsung kode SkillSerializer di backend Django maupun URL deployment PWS, sehingga penamaan field snake_case, tipe data, dan nilai default pada model Skill berisiko tidak sinkron dan memicu error 400 Bad Request jika tidak diverifikasi manual
+* AI tidak dapat menjalankan perintah lokal (build_runner, dart format, flutter analyze, flutter test) maupun menguji perilaku runtime seperti konfigurasi CORS di Chrome
+
+
+Prompt:
+Menyampaikan kepada AI bahwa setelah kode awal diimplementasikan dan dicek ulang secara mandiri, ditemukan kesalahan karena AI tidak dapat menyesuaikan otomatis dengan struktur data dan endpoint aktual di backend PWS (/api/v1/skills/ mengembalikan 404 karena backend menggunakan model Experience dan belum memiliki endpoint auth token).
+
+Jawaban AI:
+AI mendiagnosis tiga akar masalah integrasi: perbedaan model kedua (Experience di backend vs Skill di Flutter), penggunaan UUID serta choices spesifik pada Work dan Experience, dan penguncian SessionAuthentication tanpa endpoint login/logout token. AI kemudian memberikan pembaruan api_views.py dengan TokenAuthentication dan view auth, pembaruan api_urls.py, serta kode Flutter pengganti yang cocok dengan serializer DRF. AI juga memandu perbaikan tiap error lanjutan—mulai dari instalasi corsheaders, pembersihan INSTALLED_APPS, penyesuaian PortfolioTheme, project_card.dart, left_drawer.dart, widget_test.dart, hingga interpretasi respons curl 400—yang seluruhnya diterapkan dan diuji mandiri hingga lolos analisis, test, dan terhubung ke PWS.
+
+Implementasi mandiri:
+Mengecek langsung deployment PWS dan menemukan error 404 pada /api/v1/skills/, respons 200 OK kosong pada /api/v1/experiences/, serta belum adanya endpoint token auth. Di backend Django, saya menginstal django-cors-headers ke .venv dan requirements.txt, menghapus duplikasi rest_framework di INSTALLED_APPS, lalu menjalankan migrasi dan push ulang ke PWS. Di sisi Flutter, saya menghapus file lama berbasis Skill, menjalankan build_runner, memperbaiki 154 error flutter analyze (menambah konstanta PortfolioTheme, menyesuaikan project_card.dart, memperbaiki auth.logout() di left_drawer.dart, dan merapikan lint), serta memperbarui test/widget_test.dart. Terakhir, hasil integrasi diverifikasi menggunakan dart format ., flutter analyze, flutter test, dan uji curl ke /api/v1/auth/token/.
