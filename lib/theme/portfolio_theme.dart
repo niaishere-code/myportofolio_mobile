@@ -13,6 +13,14 @@ class PortfolioTheme {
   static const Color line = Color(0xFFF2B8D2); // --line
   static const Color danger = Color(0xFFB42318); // .form-error
 
+  static const Color surface = Color(0xFFFFFFFF);
+  static const Color canvas = Color(0xFFFFF7FA);
+  static const Color border = Color(0xFFF3D5E1);
+  static const Color shadow = Color(0x14D63384);
+  static const Color accentHot = Color(0xFFD63384);
+  static const Color plum = Color(0xFF6B2D5C);
+  static const Color muted = Color(0xFF7A6A73);
+
   static const double radius = 4.0; // --radius: 4px
 
   // === Tipografi ===
@@ -74,9 +82,7 @@ class PortfolioTheme {
           color: paper,
         ),
         iconTheme: const IconThemeData(color: paper),
-        shape: const Border(
-          bottom: BorderSide(color: ink, width: 2.0),
-        ),
+        shape: const Border(bottom: BorderSide(color: ink, width: 2.0)),
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
@@ -86,14 +92,8 @@ class PortfolioTheme {
           fontWeight: FontWeight.w700,
           color: ink,
         ),
-        hintStyle: monoStyle(
-          fontSize: 13,
-          color: textMuted,
-        ),
-        errorStyle: monoStyle(
-          fontSize: 12,
-          color: danger,
-        ),
+        hintStyle: monoStyle(fontSize: 13, color: textMuted),
+        errorStyle: monoStyle(fontSize: 12, color: danger),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 12.0,
           vertical: 14.0,
@@ -152,10 +152,7 @@ class PortfolioTheme {
           fontWeight: FontWeight.w700,
           color: ink,
         ),
-        contentTextStyle: monoStyle(
-          fontSize: 13.5,
-          color: ink,
-        ),
+        contentTextStyle: monoStyle(fontSize: 13.5, color: ink),
       ),
       snackBarTheme: SnackBarThemeData(
         backgroundColor: accentDark,
