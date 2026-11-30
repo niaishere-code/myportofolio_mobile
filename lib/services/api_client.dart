@@ -1,144 +1,213 @@
 import 'dart:convert';
+
 import 'package:http/http.dart' as http;
 import 'package:myportofolio_mobile/config.dart';
+import 'package:myportofolio_mobile/models/experience.dart';
 import 'package:myportofolio_mobile/models/project.dart';
 
 class ApiException implements Exception {
-  const ApiException({
-    required this.message,
-    this.statusCode,
-  });
+  const ApiException(this.message, {this.statusCode});
 
   final String message;
   final int? statusCode;
 
   @override
-  String toString() =>
-      statusCode != null ? 'ApiException ($statusCode): $message' : message;
+  String toString() => statusCode == null ? message : '[$statusCode] $message';
 }
 
 class ApiClient {
-  ApiClient({
-    http.Client? httpClient,
-    this.baseUrl = apiBaseUrl,
-  }) : _httpClient = httpClient ?? http.Client();
+  ApiClient({String? baseUrl, http.Client? client})
+    : baseUrl = (baseUrl ?? apiBaseUrl).replaceAll(RegExp(r'/+$'), ''),
+      _client = client ?? http.Client();
 
-  final http.Client _httpClient;
   final String baseUrl;
+  final http.Client _client;
 
-  Map<String, String> _headers({String? token}) {
-    return {
-      'Content-Type': 'application/json',
+  Uri _uri(String path) => Uri.parse('$baseUrl$path');
+
+  Map<String, String> _headers({String? token, bool jsonBody = false}) {
+    return <String, String>{
       'Accept': 'application/json',
+      if (jsonBody) 'Content-Type': 'application/json',
       if (token != null && token.isNotEmpty) 'Authorization': 'Token $token',
     };
   }
 
-  /// Mengambil daftar proyek publik dari GET /api/v1/projects/
-  Future<List<Project>> fetchProjects() async {
-    final uri = Uri.parse('$baseUrl/api/v1/projects/');
-    final response = await _httpClient.get(uri, headers: _headers());
-
-    if (response.statusCode == 200) {
-      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
-      if (decoded is List) {
-        return decoded
-            .map((item) => Project.fromJson(item as Map<String, dynamic>))
-            .toList();
-      }
-      throw const ApiException(
-        message: 'Format respons daftar proyek tidak valid.',
-      );
-    }
-
-    throw ApiException(
-      statusCode: response.statusCode,
-      message: 'Gagal memuat daftar proyek (HTTP ${response.statusCode}).',
-    );
-  }
-
-  /// Menambahkan proyek baru ke POST /api/v1/projects/ (membutuhkan Token)
-  Future<Project> createProject(Project project, String token) async {
-    final uri = Uri.parse('$baseUrl/api/v1/projects/');
-    final payload = project.toJson()
-      ..removeWhere((key, value) => value == null);
-
-    final response = await _httpClient.post(
-      uri,
+  Future<List<Project>> getProjects({String? token}) async {
+    final http.Response response = await _client.get(
+      _uri('/api/v1/projects/'),
       headers: _headers(token: token),
-      body: jsonEncode(payload),
     );
-
-    if (response.statusCode == 201 || response.statusCode == 200) {
-      final decoded =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      return Project.fromJson(decoded);
-    }
-
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode != 200) {
       throw ApiException(
+        'Gagal memuat daftar proyek: ${response.body}',
         statusCode: response.statusCode,
-        message:
-            'Akses ditolak. Pastikan kamu login sebagai akun yang berwenang.',
       );
     }
+    final List<dynamic> data = jsonDecode(response.body) as List<dynamic>;
+    return data
+        .map((dynamic item) => Project.fromJson(item as Map<String, dynamic>))
+        .toList();
+  }
 
-    throw ApiException(
-      statusCode: response.statusCode,
-      message:
-          'Gagal menyimpan proyek (HTTP ${response.statusCode}): ${response.body}',
+  Future<Project> createProject(
+    Project project, {
+    required String token,
+  }) async {
+    final http.Response response = await _client.post(
+      _uri('/api/v1/projects/'),
+      headers: _headers(token: token, jsonBody: true),
+      body: jsonEncode(project.toJson()),
+    );
+    if (response.statusCode != 201) {
+      throw ApiException(
+        'Gagal menyimpan proyek: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+    return Project.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<Project> updateProject(
+    String id,
+    Project project, {
+    required String token,
+  }) async {
+    final http.Response response = await _client.patch(
+      _uri('/api/v1/projects/$id/'),
+      headers: _headers(token: token, jsonBody: true),
+      body: jsonEncode(project.toJson()),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(
+        'Gagal memperbarui proyek: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+    return Project.fromJson(jsonDecode(response.body) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteProject(String id, {required String token}) async {
+    final http.Response response = await _client.delete(
+      _uri('/api/v1/projects/$id/'),
+      headers: _headers(token: token),
+    );
+    if (response.statusCode != 204) {
+      throw ApiException(
+        'Gagal menghapus proyek: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
+  Future<List<Experience>> getExperiences({String? token}) async {
+    final http.Response response = await _client.get(
+      _uri('/api/v1/experiences/'),
+      headers: _headers(token: token),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(
+        'Gagal memuat daftar experience: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+    final List<dynamic> data = jsonDecode(response.body) as List<dynamic>;
+    return data
+        .map(
+          (dynamic item) => Experience.fromJson(item as Map<String, dynamic>),
+        )
+        .toList();
+  }
+
+  Future<Experience> createExperience(
+    Experience experience, {
+    required String token,
+  }) async {
+    final http.Response response = await _client.post(
+      _uri('/api/v1/experiences/'),
+      headers: _headers(token: token, jsonBody: true),
+      body: jsonEncode(experience.toJson()),
+    );
+    if (response.statusCode != 201) {
+      throw ApiException(
+        'Gagal menyimpan experience: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+    return Experience.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
     );
   }
 
-  /// Menukar username & password menjadi token DRF via POST /api/v1/auth/token/
+  Future<Experience> updateExperience(
+    String id,
+    Experience experience, {
+    required String token,
+  }) async {
+    final http.Response response = await _client.patch(
+      _uri('/api/v1/experiences/$id/'),
+      headers: _headers(token: token, jsonBody: true),
+      body: jsonEncode(experience.toJson()),
+    );
+    if (response.statusCode != 200) {
+      throw ApiException(
+        'Gagal memperbarui experience: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+    return Experience.fromJson(
+      jsonDecode(response.body) as Map<String, dynamic>,
+    );
+  }
+
+  Future<void> deleteExperience(String id, {required String token}) async {
+    final http.Response response = await _client.delete(
+      _uri('/api/v1/experiences/$id/'),
+      headers: _headers(token: token),
+    );
+    if (response.statusCode != 204) {
+      throw ApiException(
+        'Gagal menghapus experience: ${response.body}',
+        statusCode: response.statusCode,
+      );
+    }
+  }
+
   Future<String> login(String username, String password) async {
-    final uri = Uri.parse('$baseUrl/api/v1/auth/token/');
-    final response = await _httpClient.post(
-      uri,
-      headers: _headers(),
-      body: jsonEncode({
+    final http.Response response = await _client.post(
+      _uri('/api/v1/auth/token/'),
+      headers: _headers(jsonBody: true),
+      body: jsonEncode(<String, String>{
         'username': username,
         'password': password,
       }),
     );
-
-    if (response.statusCode == 200) {
-      final decoded =
-          jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-      final token = decoded['token'] as String?;
-      if (token != null && token.isNotEmpty) {
-        return token;
-      }
-      throw const ApiException(
-        message: 'Token tidak ditemukan pada respons server.',
-      );
-    }
-
-    if (response.statusCode == 400 || response.statusCode == 401) {
+    if (response.statusCode != 200) {
       throw ApiException(
+        'Login gagal. Periksa kembali username dan password.',
         statusCode: response.statusCode,
-        message: 'Username atau password salah.',
       );
     }
-
-    throw ApiException(
-      statusCode: response.statusCode,
-      message: 'Gagal melakukan login (HTTP ${response.statusCode}).',
-    );
+    final Map<String, dynamic> decoded =
+        jsonDecode(response.body) as Map<String, dynamic>;
+    final String? token = decoded['token'] as String?;
+    if (token == null || token.isEmpty) {
+      throw const ApiException('Token tidak ditemukan pada respons server.');
+    }
+    return token;
   }
 
-  /// Menghapus token aktif di server via POST /api/v1/auth/logout/
   Future<void> logout(String token) async {
-    final uri = Uri.parse('$baseUrl/api/v1/auth/logout/');
-    final response = await _httpClient.post(
-      uri,
+    final http.Response response = await _client.post(
+      _uri('/api/v1/auth/logout/'),
       headers: _headers(token: token),
     );
-
-    if (response.statusCode != 204 && response.statusCode != 200) {
+    if (response.statusCode != 204 &&
+        response.statusCode != 200 &&
+        response.statusCode != 401) {
       throw ApiException(
+        'Logout gagal pada server.',
         statusCode: response.statusCode,
-        message: 'Gagal logout dari server (HTTP ${response.statusCode}).',
       );
     }
   }
