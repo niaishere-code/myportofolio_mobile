@@ -14,9 +14,7 @@ Future<bool> ensureLoggedIn(BuildContext context) async {
 
   final result = await Navigator.push<bool>(
     context,
-    MaterialPageRoute(
-      builder: (context) => const LoginScreen(),
-    ),
+    MaterialPageRoute(builder: (context) => const LoginScreen()),
   );
 
   return result == true || authState.isLoggedIn;
@@ -56,9 +54,7 @@ class _LoginScreenState extends State<LoginScreen> {
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(
-          SnackBar(
-            content: Text('Selamat datang, $username! Login berhasil.'),
-          ),
+          SnackBar(content: Text('Selamat datang, $username! Login berhasil.')),
         );
 
       if (Navigator.canPop(context)) {
@@ -97,9 +93,7 @@ class _LoginScreenState extends State<LoginScreen> {
     final isLoading = context.watch<AuthState>().isLoading;
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Login'),
-      ),
+      appBar: AppBar(title: const Text('Login')),
       body: Center(
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(20.0),
